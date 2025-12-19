@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>TikTok DM - dri</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        /* 1. NUCLEAR OPTION FOR HIGHLIGHTING */
+        * { 
+            margin: 0; padding: 0; box-sizing: border-box; 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none !important; /* Blocks iOS long-press menu */
+            -webkit-user-select: none !important; /* Blocks Chrome/Safari selection */
+            -khtml-user-select: none !important;
+            -moz-user-select: none !important;
+            -ms-user-select: none !important;
+            user-select: none !important;
+        }
+
+        body { 
+            background-color: #000; 
+            color: #fff; 
+            height: 100vh; 
+            height: -webkit-fill-available;
+            display: flex; 
+            flex-direction: column; 
+            overflow: hidden; 
+            position: fixed; 
+            width: 100%;
+        }
+
+        .header { 
+            padding: 10px 15px; border-bottom: 0.5px solid #333; 
+            display: flex; align-items: center; background: #000; 
+            flex-shrink: 0; z-index: 10;
+        }
+        .back-btn { font-size: 24px; margin-right: 15px; }
+        .profile-pic { width: 35px; height: 35px; border-radius: 50%; background: #000; border: 1.5px solid #333; margin-right: 10px; }
+        .user-info .name { font-weight: 600; font-size: 15px; }
+        .user-info .status { font-size: 11px; color: #22c55e; display: flex; align-items: center; }
+        .user-info .status::before { content: ''; width: 6px; height: 6px; background: #22c55e; border-radius: 50%; margin-right: 4px; }
+
+        /* 2. CHAT AREA: Added much more bottom padding so text clears the bar */
+        .chat-container { 
+            flex: 1; padding: 15px; overflow-y: auto; 
+            display: flex; flex-direction: column; gap: 10px; 
+            background: #000; 
+            padding-bottom: 120px; /* Massive space for footer visibility */
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .bubble { 
+            max-width: 75%; padding: 10px 15px; border-radius: 18px; 
+            font-size: 15px; line-height: 1.4; display: none; 
+            background-color: #262626; align-self: flex-start; 
+            border-bottom-left-radius: 4px;
+        }
+        
+        .typing { font-style: italic; color: #757575; font-size: 13px; display: none; margin-left: 5px; }
+
+        /* 3. FOOTER FIX: Moves the bar UP so it's not hidden by the browser bottom bar */
+        .footer { 
+            position: fixed; 
+            bottom: 20px; /* Lifted off the absolute bottom */
+            left: 0;
+            width: 100%;
+            padding: 10px 15px;
+            padding-bottom: calc(10px + env(safe-area-inset-bottom)); 
+            border-top: 0.5px solid #333; 
+            display: flex; 
+            align-items: center; 
+            gap: 10px; 
+            background: #000; 
+            z-index: 20;
+        }
+
+        .input-bar { 
+            background: #1a1a1a; flex: 1; padding: 10px 15px; 
+            border-radius: 20px; color: #757575; font-size: 14px; 
+            border: 1px solid #333;
+        }
+        
+        .heart-btn { font-size: 26px; border: none; background: none; }
+
+        #next-btn {
+            display: none; position: absolute; left: 50%; transform: translateX(-50%);
+            background: #ff3b5c; color: white; padding: 12px 55px; border-radius: 25px;
+            font-weight: bold; text-decoration: none; bottom: 15px;
+            box-shadow: 0 4px 15px rgba(255, 59, 92, 0.5);
+            animation: popUp 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes popUp { from { transform: translate(-50%, 60px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .show { display: block; animation: fadeIn 0.4s ease forwards; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="back-btn">‹</div>
+        <div class="profile-pic"></div>
+        <div class="user-info">
+            <div class="name">dri</div>
+            <div class="status">Active now</div>
+        </div>
+    </div>
+
+    <div class="chat-container" id="chat">
+        <div class="typing" id="typing">dri is typing...</div>
+    </div>
+
+    <div class="footer">
+        <div class="input-bar" id="input-bar">Message...</div>
+        <a href="https://yazu5.github.io/lokl/" id="next-btn">NEXT</a>
+        <button class="heart-btn" id="heartBtn">❤️</button>
+    </div>
+
+    <script>
+        const messages = [
+            "sana magustuhan mo to hahshsa",
+            "ang hirap nya kasi puro error pero naayos ko na",
+            "unique, diba?",
+            "anw, merry christmas",
+            "the password is CHRISTMAS"
+        ];
+
+        const chat = document.getElementById('chat');
+        const typing = document.getElementById('typing');
+        const heartBtn = document.getElementById('heartBtn');
+        const nextBtn = document.getElementById('next-btn');
+        const inputBar = document.getElementById('input-bar');
+
+        async function startChat() {
+            await new Promise(res => setTimeout(res, 2000)); 
+
+            for (let i = 0; i < messages.length; i++) {
+                typing.style.display = 'block';
+                chat.scrollTop = chat.scrollHeight;
+                
+                // Typing is now even slower for better effect
+                let typingDelay = 2500 + (messages[i].length * 45); 
+                await new Promise(res => setTimeout(res, typingDelay));
+                
+                typing.style.display = 'none';
+                
+                const div = document.createElement('div');
+                div.className = 'bubble show';
+                div.innerText = messages[i];
+                chat.appendChild(div);
+                
+                chat.scrollTop = chat.scrollHeight;
+                await new Promise(res => setTimeout(res, 1500)); 
+            }
+
+            inputBar.style.visibility = 'hidden';
+            nextBtn.style.display = 'block';
+        }
+
+        heartBtn.onclick = () => {
+            confetti({
+                particleCount: 100, spread: 70, origin: { y: 0.8 }, colors: ['#ff3b5c', '#ffffff']
+            });
+        };
+
+        window.onload = startChat;
+    </script>
+</body>
+</html>
